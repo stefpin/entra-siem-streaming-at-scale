@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Operate{% endblock %}
+{% block body %}
+<section class="grid2">
+  <div class="card">
+    <h4>Health</h4>
+    <table class="kv" id="health"><tbody><tr><td class="muted">Loading&hellip;</td></tr></tbody></table>
+  </div>
+  <div class="card">
+    <h4>Freshness of each source</h4>
+    <table class="kv" id="fresh"><tbody></tbody></table>
+  </div>
+</section>
+
+<section class="card">
+  <h4>Load mode</h4>
+  <div class="modes">
+    {% for m in modes %}
+    <button class="mode" data-mode="{{ m.name }}" data-label="{{ m.label }}" data-gb="{{ m.dailyGb }}" data-cost="{{ m.extraUsdPerHour }}" data-note="{{ m.note }}">
+      <span class="m-name">{{ m.label }}</span><span class="m-gb">{% if m.shape == "flat" and m.dailyGb %}{{ "%.1f"|format(m.dailyGb / 86.4) }} MB/s flat{% else %}{{ m.dailyGb }} GB/day{% endif %}{% if m.burst %} + bursts{% endif %}</span>
+      <span class="m-gb">{{ m.ehBaseTu }} TU &middot; ADX {{ m.adxNodes }} nodes</span>
+    </button>
+    {% endfor %}
+  </div>
+  <div class="small">The generator changes in about 2 minutes; ADX needs 10&ndash;20 minutes to add or remove nodes.
+    Use the real-volume modes only for tests and the demo, then return to Light. Undersized hub is only for the before/after throttling test.</div>
+</section>
+
+<section class="grid2">
+  <div class="card">
+    <h4>Outage test</h4>
+    <div class="small">Stops ADX while the load keeps flowing, starts it again and measures how long the backlog takes to clear.</div>
+    <div class="row">
+      <select id="out-min"><option>10</option><option>15</option><option selected>30</option></select> minutes
+      <button id="out-go">Run the outage test</button>
+    </div>
+  </div>
+  <div class="card">
+    <h4>Evidence</h4>
+    <div class="row">
+      <label>From (WIB) <input id="ev-start" placeholder="2026-11-24 18:30"></label>
+      <label>to <input id="ev-end" placeholder="2026-11-25 18:30"></label>
+    </div>
+    <div class="row">
+      <label>Leave out of the delay figures: from <input id="ev-xs" placeholder="optional"></label>
+      <label>to <input id="ev-xe" placeholder="optional"></label>
+    </div>
+    <div class="row"><button id="ev-go">Collect evidence</button></div>
+  </div>
+</section>
+
+<section class="card">
+  <h4>Jobs</h4>
+  <div id="jobs" class="jobs"><div class="muted">No jobs yet.</div></div>
+</section>
+
+<section class="card">
+  <h4>Inside the hub</h4>
+  <div class="row">
+    <button id="hub-go">Show the latest 20 events</button>
+    <span class="small">Reads the newest event of each partition (read-only, nothing is checkpointed). Shows no identities or IP addresses.</span>
+  </div>
+  <table class="events" id="hub">
+    <thead><tr><th>Enqueued (WIB)</th><th>Partition</th><th>Kind</th><th>Records</th><th>Size</th><th>First record</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+{% endblock %}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Demo Control Center{% endblock %} &ndash; Entra log streaming demo</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body data-page="{{ page }}">
+<div class="brandbar">
+  <div class="logos">
+    <span class="logo-text">Entra log streaming demo</span>
+  </div>
+  <div class="powered">
+    <img src="{{ url_for('static', filename='brand/azure-event-hubs.svg') }}" alt="" aria-hidden="true">
+    <span>Powered by <b>Azure Event Hubs</b></span>
+  </div>
+</div>
+<header class="top">
+  <div class="brand">
+    <div class="title">Microsoft Entra ID &rarr; Azure Event Hubs &rarr; SIEM</div>
+    <div class="sub">Reference demo &middot; Azure Data Explorer stands in for the SIEM (for example Cortex XSIAM) &middot; all times WIB (UTC+7)</div>
+  </div>
+  <nav>
+    <a href="/" class="{{ 'on' if page == 'present' }}">Present</a>
+    <a href="/delay" class="{{ 'on' if page == 'delay' }}">Where the time goes</a>
+    <a href="/operate" class="{{ 'on' if page == 'operate' }}">Operate</a>
+  </nav>
+  <div class="who"><span id="clock">--:--:--</span><span class="user">{{ user }}</span></div>
+</header>
+{% if mock %}<div class="mock">Preview with sample data (DEMO_MOCK=1) &ndash; not connected to Azure</div>{% endif %}
+<main>{% block body %}{% endblock %}</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+.alter-merge database ['__DB__'] policy managed_identity ```[{"ObjectId": "system", "AllowedUsages": "DataConnection"}]```
+
+.create-merge table EntraRaw (records: dynamic, EnqueuedTime: datetime)
+
+.create-or-alter table EntraRaw ingestion json mapping "EntraRawMap" '[{"column":"records","Properties":{"Path":"$.records"}},{"column":"EnqueuedTime","Properties":{"Path":"$.x-opt-enqueued-time"}}]'
+
+.create-merge table EntraEvents (EventTime: datetime, Category: string, OperationName: string, ResultType: string, ErrorCode: string, Identity: string, AppDisplayName: string, AppId: string, IpAddress: string, CorrelationId: string, RecordId: string, TenantId: string, EnqueuedTime: datetime, RecordBytes: long, Record: dynamic)
+
+.create-or-alter function with (folder = "demo", docstring = "Expands EntraRaw messages into one row per Entra record") ExpandEntra() {
+    EntraRaw
+    | mv-expand r = records
+    | extend p = r.properties
+    | project
+        EventTime = todatetime(coalesce(tostring(p.createdDateTime), tostring(p.activityDateTime), tostring(r['time']))),
+        Category = tostring(r.category),
+        OperationName = tostring(r.operationName),
+        ResultType = tostring(r.resultType),
+        ErrorCode = tostring(p.status.errorCode),
+        Identity = coalesce(tostring(p.userPrincipalName), tostring(p.servicePrincipalName), tostring(p.initiatedBy.user.userPrincipalName), tostring(p.initiatedBy.app.displayName), tostring(r.identity)),
+        AppDisplayName = coalesce(tostring(p.appDisplayName), tostring(p.servicePrincipalName), tostring(p.loggedByService)),
+        AppId = coalesce(tostring(p.appId), tostring(p.servicePrincipalId)),
+        IpAddress = coalesce(tostring(p.ipAddress), tostring(r.callerIpAddress)),
+        CorrelationId = tostring(r.correlationId),
+        RecordId = coalesce(tostring(p.id), tostring(p.requestId)),
+        TenantId = tostring(r.tenantId),
+        EnqueuedTime,
+        RecordBytes = strlen(tostring(r)),
+        Record = r
+}
+
+.alter table EntraEvents policy update @'[{"IsEnabled": true, "Source": "EntraRaw", "Query": "ExpandEntra()", "IsTransactional": true, "PropagateIngestionProperties": false}]'
+
+.alter table EntraRaw policy streamingingestion enable
+
+.alter-merge table EntraRaw policy retention softdelete = 7d recoverability = disabled
+
+.alter-merge table EntraEvents policy retention softdelete = 90d
+
+.alter table EntraEvents policy ingestiontime true
+
+.create-merge table SynthRaw (records: dynamic, EnqueuedTime: datetime)
+
+.create-or-alter table SynthRaw ingestion json mapping "SynthRawMap" '[{"column":"records","Properties":{"Path":"$.records"}},{"column":"EnqueuedTime","Properties":{"Path":"$.x-opt-enqueued-time"}}]'
+
+.create-merge table SynthEvents (EventTime: datetime, Category: string, ResultType: string, Identity: string, RecordId: string, GenId: string, Seq: long, EnqueuedTime: datetime, RecordBytes: long, SampleRecord: dynamic)
+
+.create-or-alter function with (folder = "demo", docstring = "Expands synthetic messages; keeps the full record for about 1 in 100 rows") ExpandSynth() {
+    SynthRaw
+    | mv-expand r = records
+    | extend p = r.properties
+    | extend RecordId = coalesce(tostring(p.id), tostring(p.requestId))
+    | project
+        EventTime = todatetime(coalesce(tostring(p.createdDateTime), tostring(p.activityDateTime), tostring(r['time']))),
+        Category = tostring(r.category),
+        ResultType = tostring(r.resultType),
+        Identity = coalesce(tostring(p.userPrincipalName), tostring(p.servicePrincipalName), tostring(p.initiatedBy.user.userPrincipalName)),
+        RecordId,
+        GenId = substring(RecordId, 0, 8),
+        Seq = tolong(substring(RecordId, 24, 12)),
+        EnqueuedTime,
+        RecordBytes = strlen(tostring(r)),
+        SampleRecord = iff(hash(RecordId, 100) == 0, r, dynamic(null))
+}
+
+.alter table SynthEvents policy update @'[{"IsEnabled": true, "Source": "SynthRaw", "Query": "ExpandSynth()", "IsTransactional": true, "PropagateIngestionProperties": false}]'
+
+.alter table SynthRaw policy ingestionbatching @'{"MaximumBatchingTimeSpan": "00:00:10", "MaximumNumberOfItems": 2000, "MaximumRawDataSizeMB": 1024}'
+
+.alter-merge table SynthRaw policy retention softdelete = 0d recoverability = disabled
+
+.alter-merge table SynthEvents policy retention softdelete = 7d
+
+.alter table SynthEvents policy ingestiontime true
+
+.create-merge table GeneratorLedger (GeneratorId: string, WindowStart: datetime, WindowEnd: datetime, Records: long, Bytes: long, Events: long, Requests: long, Retries: long, Errors: long, Mode: string, TargetMBps: real, Phase: string)
+
+.create-or-alter table GeneratorLedger ingestion json mapping "LedgerMap" '[{"column":"GeneratorId","Properties":{"Path":"$.GeneratorId"}},{"column":"WindowStart","Properties":{"Path":"$.WindowStart"}},{"column":"WindowEnd","Properties":{"Path":"$.WindowEnd"}},{"column":"Records","Properties":{"Path":"$.Records"}},{"column":"Bytes","Properties":{"Path":"$.Bytes"}},{"column":"Events","Properties":{"Path":"$.Events"}},{"column":"Requests","Properties":{"Path":"$.Requests"}},{"column":"Retries","Properties":{"Path":"$.Retries"}},{"column":"Errors","Properties":{"Path":"$.Errors"}},{"column":"Mode","Properties":{"Path":"$.Mode"}},{"column":"TargetMBps","Properties":{"Path":"$.TargetMBps"}},{"column":"Phase","Properties":{"Path":"$.Phase"}}]'
+
+.alter table GeneratorLedger policy ingestionbatching @'{"MaximumBatchingTimeSpan": "00:00:10", "MaximumNumberOfItems": 500, "MaximumRawDataSizeMB": 1024}'
+
+.alter-merge table GeneratorLedger policy retention softdelete = 90d
+
+.create-or-alter function with (folder = "demo", docstring = "User principal names of the demo users shown on the dashboard") DemoUpns() {
+    dynamic(["staff01@__TENANT_DOMAIN__", "manager01@__TENANT_DOMAIN__", "itadmin01@__TENANT_DOMAIN__"])
+}
+
+.create-or-alter function with (folder = "demo", docstring = "Real Entra events from the demo users and the latency canary, with the delay of each step in seconds") DemoEvents(lookback: timespan = 1d) {
+    EntraEvents
+    | where EnqueuedTime > ago(lookback)
+    | where Identity in~ (DemoUpns()) or AppDisplayName =~ "esd-latency-canary"
+    | extend Searchable = ingestion_time()
+    | extend EntraToHubSec = (EnqueuedTime - EventTime) / 1s, HubToAdxSec = (Searchable - EnqueuedTime) / 1s, EndToEndSec = (Searchable - EventTime) / 1s
+}
+
+.create-or-alter function with (folder = "demo", docstring = "Ingested Entra-format bytes per minute (real and synthetic) and the projected GB per day") VolumeByMinute(lookback: timespan = 1h) {
+    union
+        (SynthEvents | where EnqueuedTime > ago(lookback) | project T = ingestion_time(), Bytes = RecordBytes, Kind = "synthetic"),
+        (EntraEvents | where EnqueuedTime > ago(lookback) | project T = ingestion_time(), Bytes = RecordBytes, Kind = "real")
+    | summarize MB = sum(Bytes) / 1e6 by bin(T, 1m), Kind
+    | extend MBps = MB / 60.0, ProjectedGBperDay = MB * 1440 / 1000
+}
+
+.create-or-alter function with (folder = "demo", docstring = "Synthetic completeness by generator: sequence gaps, duplicates and ledger totals") Completeness(fromTime: datetime, toTime: datetime) {
+    let ranges = materialize(SynthEvents
+        | where EventTime between (fromTime .. toTime)
+        | summarize FirstSeq = min(Seq), LastSeq = max(Seq), GB = sum(RecordBytes) / 1e9 by GenId);
+    let received = SynthEvents
+        | where EventTime between ((fromTime - 10m) .. (toTime + 10m))
+        | lookup kind=inner (ranges | project GenId, FirstSeq, LastSeq) on GenId
+        | where Seq >= FirstSeq and Seq <= LastSeq
+        | summarize Rows = count(), Unique = count_distinct(Seq) by GenId;
+    let sent = GeneratorLedger
+        | where WindowStart >= fromTime and WindowEnd <= toTime
+        | summarize LedgerRecords = sum(Records), LedgerGB = sum(Bytes) / 1e9, Retries = sum(Retries), Errors = sum(Errors) by GeneratorId;
+    ranges
+    | join kind=inner (received) on GenId
+    | join kind=leftouter (sent) on $left.GenId == $right.GeneratorId
+    | extend Expected = LastSeq - FirstSeq + 1
+    | extend Missing = Expected - Unique, Duplicates = Rows - Unique, DeliveredPct = round(100.0 * Unique / Expected, 4)
+    | project GenId, Expected, Unique, Missing, Duplicates, DeliveredPct, GB, LedgerRecords, LedgerGB, Retries, Errors
+}
+
+.create-or-alter function with (folder = "demo", docstring = "Delay of every real Entra record per log type, split by step, with the share inside whole-minute buckets (as an XQL check in a SIEM counts)") LatencyByCategory(fromTime: datetime, toTime: datetime) {
+    let rows = EntraEvents
+        | where EventTime between (fromTime .. toTime)
+        | extend Searchable = ingestion_time()
+        | extend EntraToHub = (EnqueuedTime - EventTime) / 1s, HubToAdx = (Searchable - EnqueuedTime) / 1s, EndToEnd = (Searchable - EventTime) / 1s;
+    union
+        (rows | extend Category = "All log types"),
+        rows
+    | summarize Records = count(),
+        EndToEndP50 = round(percentile(EndToEnd, 50)), EndToEndP95 = round(percentile(EndToEnd, 95)), EndToEndP99 = round(percentile(EndToEnd, 99)),
+        EntraToHubP95 = round(percentile(EntraToHub, 95)), HubToAdxP95 = round(percentile(HubToAdx, 95), 1),
+        Within5MinPct = round(100.0 * countif(EndToEnd <= 300) / count(), 1),
+        Min5to15Pct = round(100.0 * countif(EndToEnd > 300 and EndToEnd <= 900) / count(), 1),
+        Min15to60Pct = round(100.0 * countif(EndToEnd > 900 and EndToEnd <= 3600) / count(), 1),
+        Over60MinPct = round(100.0 * countif(EndToEnd > 3600) / count(), 2)
+        by Category
+    | order by Category == "All log types" desc, Records desc
+}
+
+.create-or-alter function with (folder = "demo", docstring = "Event Hubs to searchable delay of the synthetic load per minute: the part of the path the SIEM is responsible for, measured under load") PipelineDelay(lookback: timespan = 1h) {
+    SynthEvents
+    | where EnqueuedTime > ago(lookback)
+    | extend HubToAdx = (ingestion_time() - EnqueuedTime) / 1s
+    | summarize Records = count(), P50 = round(percentile(HubToAdx, 50), 1), P95 = round(percentile(HubToAdx, 95), 1),
+        P99 = round(percentile(HubToAdx, 99), 1), MaxSec = round(max(HubToAdx), 1) by T = bin(EnqueuedTime, 1m)
+    | order by T asc
+}

@@ -1,0 +1,11 @@
+{
+  "description": "Entra log types sent to the event hub by the diagnostic setting (22-entra-diagnostic.ps1). The 26 categories an Entra ID tenant offers minus B2CRequestLogs, which exists only in Azure AD B2C tenants.",
+  "logTypes": [
+    "SignInLogs", "NonInteractiveUserSignInLogs", "AuditLogs", "ServicePrincipalSignInLogs", "ManagedIdentitySignInLogs",
+    "ProvisioningLogs", "ADFSSignInLogs", "RiskyUsers", "UserRiskEvents", "NetworkAccessTrafficLogs", "RiskyServicePrincipals",
+    "ServicePrincipalRiskEvents", "EnrichedOffice365AuditLogs", "MicrosoftGraphActivityLogs", "RemoteNetworkHealthLogs",
+    "NetworkAccessAlerts", "NetworkAccessConnectionEvents", "MicrosoftServicePrincipalSignInLogs", "AzureADGraphActivityLogs",
+    "NetworkAccessGenerativeAIInsights", "GraphNotificationsActivityLogs", "RiskyAgents", "AgentRiskEvents",
+    "MicrosoftGraphPolicyLogs", "PreAuthenticationDiscoveryLogs"
+  ]
+}

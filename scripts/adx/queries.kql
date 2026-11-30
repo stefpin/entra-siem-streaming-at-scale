@@ -1,0 +1,156 @@
+// =====================================================================================
+// Entra-to-SIEM streaming demo - dashboard and evidence queries (database entra_siem)
+// Times on the dashboard are shown in Jakarta time (UTC+7). The functions used here are created
+// by setup.kql: DemoEvents(), VolumeByMinute(), Completeness(), LatencyByCategory(), PipelineDelay().
+// =====================================================================================
+
+// ---- Tile 1: Live ticker - last 20 demo events (refresh every 30 s) -----------------
+DemoEvents(2h)
+| top 20 by EnqueuedTime desc
+| project ["Event time (WIB)"] = EventTime + 7h, Category, Identity, ResultType, ErrorCode,
+          ["Entra to Event Hub (s)"] = round(EntraToHubSec, 1),
+          ["Event Hub to ADX (s)"] = round(HubToAdxSec, 1),
+          ["Total (s)"] = round(EndToEndSec, 1)
+
+// ---- Tile 2: Delay per step - percentiles per log type, last 24 h ---------------------
+DemoEvents(1d)
+| summarize Events = count(),
+            ["Total p50 (s)"] = round(percentile(EndToEndSec, 50), 1),
+            ["Total p95 (s)"] = round(percentile(EndToEndSec, 95), 1),
+            ["Total p99 (s)"] = round(percentile(EndToEndSec, 99), 1),
+            ["Entra to Event Hub p95 (s)"] = round(percentile(EntraToHubSec, 95), 1),
+            ["Event Hub to ADX p95 (s)"] = round(percentile(HubToAdxSec, 95), 1)
+    by Category
+| order by Events desc
+
+// ---- Tile 3: Delay over time - p50 and p95 per 15 minutes, last 3 days ---------------
+DemoEvents(3d)
+| summarize p50 = percentile(EndToEndSec, 50), p95 = percentile(EndToEndSec, 95) by bin(EventTime + 7h, 15m)
+| render timechart
+
+// ---- Tile 4: Volume now - MB/s per minute by kind, last 2 h --------------------------
+VolumeByMinute(2h)
+| project T = T + 7h, Kind, MBps
+| render timechart
+
+// ---- Tile 5: Projected GB per day (last full hour x 24) against the light mode and the reference day
+VolumeByMinute(2h)
+| where T between (bin(now(), 1h) - 1h .. bin(now(), 1h))
+| summarize GBLastHour = sum(MB) / 1000
+| extend ["Projected GB/day"] = round(GBLastHour * 24, 1), ["Light mode"] = 18, ["Reference day"] = 413
+
+// ---- Tile 6: Delay of the synthetic load (Event Hub to ADX) per minute - the SIEM's share under load
+PipelineDelay(6h)
+| project T = T + 7h, P50, P95, P99
+| render timechart
+
+// ---- Tile 7: Generator health - throughput and retries per minute, last 2 h ----------
+GeneratorLedger
+| where WindowEnd > ago(2h)
+| summarize MBps = sum(Bytes) / 1e6 / 60, TargetMBps = sum(TargetMBps) / 6, Retries = sum(Retries), Errors = sum(Errors) by bin(WindowEnd + 7h, 1m)
+| render timechart
+
+// ---- Tile 8: Last event per source (is anything stuck?) ------------------------------
+union
+    (EntraEvents | summarize Last = max(EnqueuedTime) by Source = strcat("Entra: ", Category)),
+    (SynthEvents | summarize Last = max(EnqueuedTime) by Source = "Synthetic load"),
+    (GeneratorLedger | summarize Last = max(WindowEnd) by Source = "Generator ledger")
+| extend ["Minutes ago"] = round((now() - Last) / 1m, 1), ["Last (WIB)"] = Last + 7h
+| order by ["Minutes ago"] asc
+
+// ---- Tile 9: Live sign-ins of the demo users only (refresh every 30 s) ---------------
+DemoEvents(3h)
+| where Identity in~ (DemoUpns())
+| top 15 by EventTime desc
+| project ["Event time (WIB)"] = EventTime + 7h, Identity, Category, ResultType, ErrorCode,
+          ["Entra to Event Hub (s)"] = round(EntraToHubSec, 0),
+          ["Event Hub to ADX (s)"] = round(HubToAdxSec, 1),
+          ["Total (s)"] = round(EndToEndSec, 0)
+
+// =====================================================================================
+// Evidence queries for the 24-hour test. Set the window first (UTC).
+// =====================================================================================
+let soakStart = datetime(2026-11-30 11:00:00);   // 18:00 WIB
+let soakEnd   = datetime(2026-12-01 11:00:00);   // 18:00 WIB next day
+// ---- E1: Volume in the window, by hour (synthetic + real) --------------------------
+union
+    (SynthEvents | where EventTime between (soakStart .. soakEnd) | project EventTime, RecordBytes),
+    (EntraEvents | where EventTime between (soakStart .. soakEnd) | project EventTime, RecordBytes)
+| summarize GB = sum(RecordBytes) / 1e9 by Hour = bin(EventTime + 7h, 1h)
+| extend MBps = GB * 1000 / 3600
+| order by Hour asc
+// Total: append  | summarize TotalGB = sum(GB), PeakMBps = max(MBps)
+
+// ---- E2: Completeness of the synthetic load ----------------------------------------
+Completeness(datetime(2026-11-30 11:00:00), datetime(2026-12-01 11:00:00))
+
+// ---- E3: Delay of real Entra events during the test, per log type ------------------
+EntraEvents
+| where EventTime between (datetime(2026-11-30 11:00:00) .. datetime(2026-12-01 11:00:00))
+| where Identity in~ (DemoUpns()) or AppDisplayName =~ "esd-latency-canary"
+| extend Searchable = ingestion_time()
+| extend EntraToHub = (EnqueuedTime - EventTime) / 1s, HubToAdx = (Searchable - EnqueuedTime) / 1s, Total = (Searchable - EventTime) / 1s
+| summarize Events = count(), p50 = percentile(Total, 50), p95 = percentile(Total, 95), p99 = percentile(Total, 99), Max = max(Total),
+            EntraToHub_p95 = percentile(EntraToHub, 95), HubToAdx_p95 = percentile(HubToAdx, 95) by Category
+
+// ---- E4: Delay of the synthetic load (Event Hub to ADX) during the test -------------
+SynthEvents
+| where EventTime between (datetime(2026-11-30 11:00:00) .. datetime(2026-12-01 11:00:00))
+| extend HubToAdx = (ingestion_time() - EnqueuedTime) / 1s
+| summarize Records = count(), p50 = percentile(HubToAdx, 50), p95 = percentile(HubToAdx, 95), p99 = percentile(HubToAdx, 99)
+
+// ---- E5: Outage test - backlog and catch-up (set the outage window) -----------------
+let outageStart = datetime(2026-12-01 07:00:00);   // 14:00 WIB
+let outageEnd   = datetime(2026-12-01 07:30:00);
+SynthEvents
+| where EnqueuedTime between (outageStart - 30m .. outageEnd + 90m)
+| extend Searchable = ingestion_time()
+| summarize Records = count(), MaxLagMin = max((Searchable - EnqueuedTime) / 1m) by bin(EnqueuedTime + 7h, 5m)
+| order by EnqueuedTime asc
+
+// ---- E6: Parity check - field names of real and synthetic records -------------------
+let realKeys = EntraEvents
+    | where EnqueuedTime > ago(7d) and Category in ("SignInLogs", "NonInteractiveUserSignInLogs", "ServicePrincipalSignInLogs", "ManagedIdentitySignInLogs", "AuditLogs",
+                       "MicrosoftServicePrincipalSignInLogs", "MicrosoftGraphActivityLogs", "AzureADGraphActivityLogs")
+    | summarize Keys = make_set(bag_keys(Record.properties)) by Category;
+let synthKeys = SynthEvents
+    | where EnqueuedTime > ago(1d) and isnotnull(SampleRecord)
+    | summarize Keys = make_set(bag_keys(SampleRecord.properties)) by Category;
+realKeys
+| join kind=fullouter (synthKeys) on Category
+| extend OnlyInReal = set_difference(Keys, Keys1), OnlyInSynthetic = set_difference(Keys1, Keys)
+| project Category = coalesce(Category, Category1), OnlyInReal, OnlyInSynthetic
+
+// ---- E7: Capture one real record per log type (input for make_templates.py) --------
+EntraEvents
+| where EnqueuedTime > ago(7d)
+| where Category in ("SignInLogs", "NonInteractiveUserSignInLogs", "ServicePrincipalSignInLogs", "ManagedIdentitySignInLogs", "AuditLogs",
+                       "MicrosoftServicePrincipalSignInLogs", "MicrosoftGraphActivityLogs", "AzureADGraphActivityLogs")
+| summarize arg_max(EnqueuedTime, Record) by Category
+| project Category, Record
+
+// ---- E8: Delay of every real Entra record per log type, in whole-minute buckets ---------
+// Same measure as an XQL check in Cortex XSIAM (_insert_time - _time), split by step.
+LatencyByCategory(datetime(2026-11-30 11:00:00), datetime(2026-12-01 11:00:00))
+
+// ---- E9: Event Hubs to searchable for the synthetic load, per minute of the window ---
+SynthEvents
+| where EnqueuedTime between (datetime(2026-11-30 11:00:00) .. datetime(2026-12-01 11:00:00))
+| extend HubToAdx = (ingestion_time() - EnqueuedTime) / 1s
+| summarize P95 = percentile(HubToAdx, 95), MaxSec = max(HubToAdx) by T = bin(EnqueuedTime, 1m)
+| summarize Minutes = count(), MedianMinuteP95 = round(percentile(P95, 50), 1), WorstMinuteP95 = round(max(P95), 1), WorstMax = round(max(MaxSec), 1)
+
+// ---- E10: Catch-up bursts from the generator ledger, with the pipeline delay of each burst
+let fromTime = datetime(2026-11-30 11:00:00);
+let toTime   = datetime(2026-12-01 11:00:00);
+let delay = SynthEvents
+    | where EnqueuedTime between (fromTime .. toTime)
+    | summarize P95 = percentile((ingestion_time() - EnqueuedTime) / 1s, 95) by T = bin(EnqueuedTime, 1m);
+GeneratorLedger
+| where WindowStart between (fromTime .. toTime) and Phase has "catch-up"
+| summarize BurstStart = min(WindowStart), BurstEnd = max(WindowEnd) by Burst = bin(WindowStart, 1h)
+| join kind=leftouter (GeneratorLedger | where WindowStart between (fromTime .. toTime)
+    | summarize MBps = sum(Bytes) / 1e6 / 10 by W = bin(WindowStart, 10s) | summarize PeakMBps = round(max(MBps), 1) by Burst = bin(W, 1h)) on Burst
+| join kind=leftouter (delay | summarize P95During = round(max(P95), 1) by Burst = bin(T, 1h)) on Burst
+| project BurstStartWib = BurstStart + 7h, BurstEndWib = BurstEnd + 7h, PeakMBps, P95During
+| order by BurstStartWib asc

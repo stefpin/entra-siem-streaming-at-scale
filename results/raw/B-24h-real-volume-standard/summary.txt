@@ -1,0 +1,24 @@
+Entra-to-SIEM streaming demo - evidence 2026-11-25 18:00 to 2026-11-26 18:00 WIB (24 hours)
+
+Volume (decimal GB): records in ADX 462.4 | Event Hubs incoming bytes 459.9 | ADX ingestion volume 464.3 | generator ledger 458.7
+Rate: average 5.63 MB/s, busiest minute of the synthetic load 21.68 MB/s; busiest minute into Event Hubs 21.49 MB/s = 67% of 32 throughput units
+Completeness: missing records 0, duplicates 679407; generator retries 2322
+Generator retries by kind: 2319 in minutes without any throttled request at Event Hubs (reconnects of idle connections after a burst pause or at low load; not throttling), 3 in minutes with throttled requests
+Event Hubs throttled requests: 269, server errors: 0   ADX ingestion utilisation max: 100%
+Throttled requests by operation (matched per minute with the hub's error logs, kept since 25 Nov 2026 22:08 WIB): sends 0, reads 262, other or mixed 0, not in the error logs 7
+Event Hubs to searchable (synthetic load, per minute): median p95 19.8 s, worst minute p95 32.6 s, slowest record 35.0 s
+Real Entra records, all log types (whole-minute buckets): 73.1% within 5 minutes, p95 848.0 s end to end, of which Entra to Event Hubs p95 557.0 s and Event Hubs to ADX p95 0.8 s
+
+Pass marks:
+  [PASS] At least 413 GB in 24 hours on every meter (the reference day)
+  [PASS] Every sent record received (missing = 0)
+  [FAIL] No throttling: 0 throttled requests at Event Hubs and no generator retry in a minute with throttled requests
+  [PASS] Busiest minute at most 70% of the hub's throughput units
+  [FAIL] ADX ingestion utilisation under 70%
+  [PASS] Event Hubs to searchable p95 at most 60 s in every minute, bursts included
+  [REPORT] Entra's own export delay (outside the pipeline): see latency_buckets.csv
+
+Files: latency_real.csv (demo users and canary), latency_buckets.csv (every real record, whole-minute buckets), latency_synth.csv and
+pipeline_delay.csv (Event Hubs to ADX under load), bursts.csv, retries.csv (generator retries per minute by kind),
+eventhubs_metrics_1min.csv (throttling per minute), throttling_by_minute.csv (each throttled minute with its operations).
+Delay figures leave out 2026-11-26 13:40 to 2026-11-26 15:15 WIB (outage test).

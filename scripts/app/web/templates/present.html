@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Present{% endblock %}
+{% block body %}
+<section class="flow">
+  <div class="node">
+    <div class="dot" id="d-entra"></div>
+    <h3>Microsoft Entra ID</h3>
+    <div class="big" id="entra-last">&ndash;</div>
+    <div class="small">since the last real Entra event</div>
+    <div class="small">Diagnostic setting: 25 Entra log types</div>
+  </div>
+  <div class="arrow"><span>Entra's export<br>batches: minutes</span></div>
+  <div class="node">
+    <div class="dot" id="d-hub"></div>
+    <h3>Azure Event Hubs</h3>
+    <div class="big"><span id="hub-in">&ndash;</span> <span class="unit">MB/s in</span></div>
+    <div class="small" id="hub-tu">&ndash;</div>
+    <div class="small">32 partitions &middot; 7-day retention &middot; no keys</div>
+  </div>
+  <div class="arrow"><span>seconds</span></div>
+  <div class="node">
+    <div class="dot" id="d-adx"></div>
+    <h3>Azure Data Explorer <em>(SIEM stand-in)</em></h3>
+    <div class="big" id="adx-fresh">&ndash;</div>
+    <div class="small">since the newest record arrived</div>
+    <div class="small" id="adx-nodes">&ndash;</div>
+  </div>
+</section>
+
+<a class="teaser" href="/delay" id="teaser">
+  <svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 13V8.5M12 13l3.2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9.5 2.5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+  <span class="t-main" id="teaser-text">Where does the time go? Entra's export against Event Hubs &rarr; searchable, per log type.</span>
+  <span class="go">See the breakdown &rsaquo;</span>
+</a>
+
+<section class="kpis">
+  <div class="kpi"><div class="label">Real Entra records within 5 minutes (24 h)</div><div class="value" id="k-w5">&ndash;</div><div class="foot" id="k-w5-foot">&ndash;</div></div>
+  <div class="kpi"><div class="label">Event Hubs &rarr; searchable, under load (p95)</div><div class="value" id="k-pipe">&ndash;</div><div class="foot" id="k-pipe-foot">&ndash;</div></div>
+  <div class="kpi"><div class="label">Throttled requests (last 15 min)</div><div class="value" id="k-thr">&ndash;</div><div class="foot" id="k-thr-foot">&ndash;</div></div>
+  <div class="kpi"><div class="label">Volume in the last 24 hours</div><div class="value" id="k-vol">&ndash;</div><div class="foot" id="k-vol-foot">&ndash;</div></div>
+  <div class="kpi"><div class="label">Records lost</div><div class="value" id="k-lost">&ndash;</div><div class="foot" id="k-lost-foot">&ndash;</div></div>
+  <div class="kpi"><div class="label">Demo users and canary, end to end (24 h)</div><div class="value" id="k-delay">&ndash;</div><div class="foot" id="k-delay-foot">&ndash;</div></div>
+</section>
+
+<section class="charts">
+  <div class="card"><h4>Delay of real Entra events &ndash; median and p95, last 3 days</h4><svg id="c-delay" viewBox="0 0 640 230"></svg></div>
+  <div class="card"><h4>Volume per minute &ndash; MB/s, last 2 hours</h4><svg id="c-volume" viewBox="0 0 640 230"></svg></div>
+  <div class="card"><h4>Event Hubs &rarr; searchable under load &ndash; seconds, last 2 hours</h4><svg id="c-pipe" viewBox="0 0 640 230"></svg></div>
+</section>
+
+<section class="card stopwatch">
+  <div class="sw-head">
+    <div>
+      <h4>Live sign-in stopwatch</h4>
+      <div class="small">Press Start, then sign in on the phone: staff01 with a wrong password, manager01 with MFA.
+        Entra exports its logs in batches, so each sign-in appears a few minutes later.</div>
+    </div>
+    <div class="sw-clock" id="sw-clock">00:00</div>
+    <div class="sw-buttons"><button id="sw-start" class="primary">Start</button> <button id="sw-reset">Reset</button></div>
+  </div>
+  <table class="events">
+    <thead><tr><th>Signed in (WIB)</th><th>User</th><th>Result</th><th>Entra &rarr; Event Hubs</th><th>Event Hubs &rarr; ADX</th><th>Total</th><th class="bar-col">Where the time goes</th></tr></thead>
+    <tbody id="sw-rows"><tr><td colspan="7" class="muted">Not started.</td></tr></tbody>
+  </table>
+</section>
+<div class="updated" id="updated"></div>
+{% endblock %}

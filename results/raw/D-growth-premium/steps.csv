@@ -1,0 +1,6 @@
+"Label","FromWib","ToWib","TargetMBps","ProcessingUnits","Replicas","Threads","AdxNodes","Note"
+"S1-22MBps-1PU","2026-11-27 21:26","2026-11-27 21:46","22","1","8","8","10","the reference day's busiest burst minute, on 1 PU"
+"S2-22MBps-2PU","2026-11-27 21:49","2026-11-27 22:09","22","2","8","8","20","same rate on 2 PU; ADX scaling 10 -> 20 nodes during this step"
+"S3-54MBps-4PU","2026-11-27 22:15","2026-11-27 22:35","54","4","16","8","20","5x the reference day's busiest hour"
+"S4-108MBps-4PU","2026-11-27 22:40","2026-11-27 23:00","108","4","24","8","32","5x burst = 10x busiest hour; ADX scaling 20 -> 32 nodes from 22:48"
+"S5-216MBps-4PU","2026-11-27 23:07","2026-11-27 23:27","216","4","48","8","32","10x burst; transition 23:04-23:05 reached 287-322 MB/s (old and new replicas together), outside the window"

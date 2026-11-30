@@ -1,0 +1,27 @@
+Entra-to-SIEM streaming demo - Premium growth test (stepped), hub evhns-esd-grow-xxxxx (100 partitions), ADX database entra_siem_growth
+
+S1-22MBps-1PU 21:26-21:46 WIB | target 22 MB/s on 1 PU (8 generator replicas, ADX 10 nodes)
+   in 23.2 MB/s avg (busiest minute 23.4), out 23.3 MB/s | throttled 0, server errors 0, user errors 0
+   Premium CPU max 17% (avg 15.6%), memory max 27% | ADX utilisation max 33.33%
+   records 5,161,025, missing 0, duplicates 0; Event Hubs -> searchable p95 median 30.4 s, worst minute 42.0 s; generator retries 0, errors 0
+   note: the reference day's busiest burst minute, on 1 PU
+S2-22MBps-2PU 21:49-22:09 WIB | target 22 MB/s on 2 PU (8 generator replicas, ADX 20 nodes)
+   in 23.2 MB/s avg (busiest minute 23.4), out 23.3 MB/s | throttled 0, server errors 0, user errors 0
+   Premium CPU max 9% (avg 4%), memory max 22% | ADX utilisation max 11.11%
+   records 5,160,367, missing 0, duplicates 0; Event Hubs -> searchable p95 median 31.4 s, worst minute 39.4 s; generator retries 0, errors 0
+   note: same rate on 2 PU; ADX scaling 10 -> 20 nodes during this step
+S3-54MBps-4PU 22:15-22:35 WIB | target 54 MB/s on 4 PU (16 generator replicas, ADX 20 nodes)
+   in 57 MB/s avg (busiest minute 57.2), out 57.1 MB/s | throttled 0, server errors 0, user errors 0
+   Premium CPU max 6% (avg 4.8%), memory max 9% | ADX utilisation max 26.32%
+   records 12,670,591, missing 0, duplicates 0; Event Hubs -> searchable p95 median 49.3 s, worst minute 69.5 s; generator retries 0, errors 0
+   note: 5x the reference day's busiest hour
+S4-108MBps-4PU 22:40-23:00 WIB | target 108 MB/s on 4 PU (24 generator replicas, ADX 32 nodes)
+   in 114.9 MB/s avg (busiest minute 130.2), out 115 MB/s | throttled 0, server errors 0, user errors 0
+   Premium CPU max 11% (avg 10%), memory max 11% | ADX utilisation max 52.63%
+   records 25,343,898, missing 0, duplicates 0; Event Hubs -> searchable p95 median 78.2 s, worst minute 110.9 s; generator retries 0, errors 0
+   note: 5x burst = 10x busiest hour; ADX scaling 20 -> 32 nodes from 22:48
+S5-216MBps-4PU 23:07-23:27 WIB | target 216 MB/s on 4 PU (48 generator replicas, ADX 32 nodes)
+   in 228.2 MB/s avg (busiest minute 228.3), out 228.3 MB/s | throttled 0, server errors 0, user errors 0
+   Premium CPU max 21% (avg 20.4%), memory max 11% | ADX utilisation max 54.84%
+   records 50,687,340, missing 0, duplicates 0; Event Hubs -> searchable p95 median 109.0 s, worst minute 114.2 s; generator retries 0, errors 0
+   note: 10x burst; transition 23:04-23:05 reached 287-322 MB/s (old and new replicas together), outside the window

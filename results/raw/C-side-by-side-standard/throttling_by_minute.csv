@@ -1,0 +1,6 @@
+"MinuteWib","Throttled","Kind","Operations"
+"2026-11-26 22:50","3","reads","TryReceiveMessage x3; ReceiveMessage x1; ReceiveMessage x1; ReceiveMessage x1"
+"2026-11-27 05:05","2","reads","TryReceiveMessage x2; ReceiveMessage x1; ReceiveMessage x1"
+"2026-11-27 10:15","3","reads","TryReceiveMessage x3; ReceiveMessage x1; ReceiveMessage x1; ReceiveMessage x1"
+"2026-11-27 15:06","3","reads","TryReceiveMessage x2; ReceiveMessage x1; ReceiveMessage x1"
+"2026-11-27 20:12","3","reads","TryReceiveMessage x3; ReceiveMessage x1; ReceiveMessage x1; ReceiveMessage x1"

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Where the time goes{% endblock %}
+{% block body %}
+<section class="dly-head">
+  <div>
+    <h2>Where the time goes</h2>
+    <div class="small">Every real Microsoft Entra record that became searchable in the window, timed at three points:
+      <b>T0</b> the event in Entra, <b>T1</b> received by Event Hubs, <b>T2</b> searchable in the SIEM stand-in.
+      Synthetic load excluded &middot; measured in the demo tenant.</div>
+  </div>
+  <div class="seg-toggle" id="win" role="group" aria-label="Time window">
+    <button data-w="1h">Last hour</button><button data-w="24h" class="on">24 hours</button><button data-w="3d">3 days</button>
+  </div>
+</section>
+
+<section class="card journey">
+  <div class="headline" id="j-headline">Loading&hellip;</div>
+  <svg id="j-track" viewBox="0 0 1200 250" role="img" aria-label="Journey of a log record from Entra to searchable"></svg>
+  <div class="j-stats">
+    <div class="j-stat entra">
+      <div class="j-label"><span class="sw entra"></span>T0 &rarr; T1 &middot; inside Microsoft Entra, before Event Hubs</div>
+      <div class="j-big" id="j-entra">&ndash;</div>
+      <div class="j-foot" id="j-entra-foot">&ndash;</div>
+    </div>
+    <div class="j-stat hub">
+      <div class="j-label"><span class="sw hub"></span>T1 &rarr; T2 &middot; Event Hubs &rarr; searchable (this design)</div>
+      <div class="j-big" id="j-hub">&ndash;</div>
+      <div class="j-foot" id="j-hub-foot">&ndash;</div>
+    </div>
+    <div class="j-stat target">
+      <div class="j-label"><span class="sw target"></span>Target &middot; p95 under 5 minutes, end to end</div>
+      <div class="j-big" id="j-w5">&ndash;</div>
+      <div class="j-foot" id="j-w5-foot">&ndash;</div>
+    </div>
+  </div>
+</section>
+
+<section class="dly-grid">
+  <div class="card">
+    <div class="card-head">
+      <h4>How long each record takes, end to end</h4>
+      <label class="switch" title="Counting in whole minutes, 5 min 59 s still counts as 5 minutes">
+        <input type="checkbox" id="wholeminutes"> Count in whole minutes</label>
+    </div>
+    <div class="h-body">
+      <div>
+        <svg id="h-chart" viewBox="0 0 560 320" role="img" aria-label="Distribution of the end-to-end delay"></svg>
+        <div class="small" id="h-foot">&ndash;</div>
+      </div>
+      <div class="takeaways" id="takeaways"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head">
+      <h4>Every log type, both steps</h4>
+      <div class="legend-inline">
+        <span><span class="sw entra"></span>to p95</span><span><span class="sw over"></span>beyond the target</span>
+        <span><span class="sw med"></span>median</span>
+        <span><span class="sw target"></span>5-minute target</span><span><span class="few">few</span>under 100 records</span>
+        <span class="small">Click a row for its trend</span>
+      </div>
+    </div>
+    <div class="types" id="types"></div>
+  </div>
+</section>
+<div class="updated" id="updated"></div>
+{% endblock %}

@@ -1,0 +1,26 @@
+# Local secrets and state created by the scripts at the repo root (never commit)
+/ENVIRONMENT.txt
+/evidence/
+/templates/
+*.env
+.env*
+
+# Runtime state of the Demo Control Center
+scripts/app/web/.data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store
+
+# Build output
+*.zip
+bicep-build/

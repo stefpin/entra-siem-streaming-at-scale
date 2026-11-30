@@ -1,0 +1,6 @@
+flask==3.1.*
+gunicorn==23.*
+azure-identity==1.*
+azure-eventhub==5.*
+aiohttp==3.*
+confluent-kafka==2.*
